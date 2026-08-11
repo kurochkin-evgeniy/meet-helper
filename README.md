@@ -6,10 +6,6 @@ LLM, полнотекстовый поиск, вопросы по материа
 
 ## Архитектура
 
-```
-meet-cli ──HTTP──▶ meet-server (:8080) ──▶ application/worker ──▶ PostgreSQL
-```
-
 - **meet-server** — REST API (`/api/v1`), фоновая обработка файлов, PostgreSQL.
 - **meet-cli** — HTTP-клиент к REST API. Любой другой клиент (бот, curl) может
   использовать тот же API.
@@ -26,31 +22,22 @@ meet-cli ──HTTP──▶ meet-server (:8080) ──▶ application/worker �
 ## Быстрый старт
 
 ```bash
-# 1. Запустить всё (PostgreSQL в Docker + сборка + сервер в фоне)
+
 make start
 
-# 2. Зарегистрировать пользователя → получить API-ключ
 ./bin/meet-cli register bob
-#   User ID: 1
-#   API key: <KEY>
 
 # 3. Пользоваться CLI
-./bin/meet-cli --api-key <KEY> load ./meeting.txt
-./bin/meet-cli --api-key <KEY> list
+./bin/meet-cli  load ./meeting.txt
+./bin/meet-cli  list
 
 # 4. Остановить всё (сервер + контейнер PostgreSQL)
 make stop
 ```
 
-`make start` поднимает PostgreSQL в Docker (если ещё не запущен), собирает
-бинарники, запускает `meet-server` в фоне (лог: `bin/meet-server.log`).
-`make stop` останавливает сервер и удаляет контейнер БД.
 
 ## Конфигурация
 
-Все настройки — переменные окружения с префиксом `MEET_`.
-
-### Минимальный набор (mock-режим, без внешних API)
 
 ```bash
 export MEET_DATABASE_URL="postgres://kevi:kevi@localhost:5432/meet_helper?sslmode=disable"
@@ -151,14 +138,14 @@ curl localhost:8080/api/v1/meetings -H "Authorization: Bearer <KEY>"
 `--api-key` (дефолт из `MEET_API_KEY`).
 
 ```bash
-./bin/meet-cli --api-key <KEY> load ./meeting.txt     # загрузить (поллит до completed)
-./bin/meet-cli --api-key <KEY> list                   # список встреч
-./bin/meet-cli --api-key <KEY> status 1               # статус обработки
-./bin/meet-cli --api-key <KEY> get 1                  # полная транскрипция
-./bin/meet-cli --api-key <KEY> find "дедлайн"         # поиск
-./bin/meet-cli --api-key <KEY> chat 1 "Что решили?"   # вопрос по встрече
-./bin/meet-cli --api-key <KEY> retry 1                # повторить упавшую
-./bin/meet-cli --api-key <KEY> delete 1               # удалить встречу
+./bin/meet-cli  load ./meeting.txt     # загрузить (поллит до completed)
+./bin/meet-cli  list                   # список встреч
+./bin/meet-cli  status 1               # статус обработки
+./bin/meet-cli  get 1                  # полная транскрипция
+./bin/meet-cli  find "дедлайн"         # поиск
+./bin/meet-cli  chat 1 "Что решили?"   # вопрос по встрече
+./bin/meet-cli  retry 1                # повторить упавшую
+./bin/meet-cli  delete 1               # удалить встречу
 ```
 
 ## Тесты
@@ -169,7 +156,3 @@ go test -race ./tests/unit/...
 
 # Интеграционные тесты (нужен Docker, поднимает PostgreSQL в контейнере)
 go test -tags=integration ./tests/integration/...
-
-# Линтер
-go vet ./...
-```
