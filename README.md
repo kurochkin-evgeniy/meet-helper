@@ -4,22 +4,8 @@ Backend-сервис для конспектирования встреч: REST 
 Загрузка аудио/текстовых файлов, распознавание речи, краткая выжимка через
 LLM, полнотекстовый поиск, вопросы по материалам встречи.
 
-## Архитектура
 
-- **meet-server** — REST API (`/api/v1`), фоновая обработка файлов, PostgreSQL.
-- **meet-cli** — HTTP-клиент к REST API. Любой другой клиент (бот, curl) может
-  использовать тот же API.
-- **Авторизация** — API-ключи: `POST /api/v1/auth/register` выдаёт ключ,
-  дальше заголовок `Authorization: Bearer <key>`.
-
-## Требования
-
-- Go 1.26
-- PostgreSQL (локально или в Docker)
-- Опционально: API-ключ DeepSeek или GigaChat (для реального LLM)
-- Docker (для `make start` и интеграционных тестов)
-
-## Быстрый старт
+## CLI
 
 ```bash
 
@@ -27,9 +13,15 @@ make start
 
 ./bin/meet-cli register bob
 
-# 3. Пользоваться CLI
-./bin/meet-cli  load ./meeting.txt
-./bin/meet-cli  list
+./bin/meet-cli  load ./meeting.txt     # загрузить (поллит до completed)
+./bin/meet-cli  list                   # список встреч
+./bin/meet-cli  status 1               # статус обработки
+./bin/meet-cli  get 1                  # полная транскрипция
+./bin/meet-cli  find "дедлайн"         # поиск
+./bin/meet-cli  chat 1 "Что решили?"   # вопрос по встрече
+./bin/meet-cli  retry 1                # повторить упавшую
+./bin/meet-cli  delete 1               # удалить встречу
+
 
 # 4. Остановить всё (сервер + контейнер PostgreSQL)
 make stop
@@ -46,8 +38,6 @@ export MEET_LLM_PROVIDER="mock"
 export MEET_SERVER_ADDR=":8080"
 export MEET_SERVER_URL="http://localhost:8080"
 ```
-
-Миграции применяются автоматически при старте `meet-server`.
 
 ### Серверные опции
 
@@ -110,49 +100,3 @@ POST   /api/v1/meetings/{id}/chat     {question}          → {question, answer}
 POST   /api/v1/meetings/{id}/retry    → {id, status}
 DELETE /api/v1/meetings/{id}          → 204
 ```
-
-Загрузка асинхронная: `POST /meetings` возвращает 202 и id сразу, обработка
-идёт в фоне. Статус проверяется через `GET /meetings/{id}/status` (CLI сам
-поллит до `completed`/`failed`).
-
-Ошибки: `{"error":{"code":"...","message":"..."}}`, коды 400/401/403/404/409/500/503/504.
-
-### Пример через curl
-
-```bash
-# Регистрация → ключ
-curl -X POST localhost:8080/api/v1/auth/register -d '{"external_id":"bob"}'
-
-# Загрузка файла
-curl -X POST localhost:8080/api/v1/meetings \
-  -H "Authorization: Bearer <KEY>" \
-  -F "file=@meeting.txt"
-
-# Список встреч
-curl localhost:8080/api/v1/meetings -H "Authorization: Bearer <KEY>"
-```
-
-## CLI
-
-Все команды принимают `--server` (URL API, дефолт из `MEET_SERVER_URL`) и
-`--api-key` (дефолт из `MEET_API_KEY`).
-
-```bash
-./bin/meet-cli  load ./meeting.txt     # загрузить (поллит до completed)
-./bin/meet-cli  list                   # список встреч
-./bin/meet-cli  status 1               # статус обработки
-./bin/meet-cli  get 1                  # полная транскрипция
-./bin/meet-cli  find "дедлайн"         # поиск
-./bin/meet-cli  chat 1 "Что решили?"   # вопрос по встрече
-./bin/meet-cli  retry 1                # повторить упавшую
-./bin/meet-cli  delete 1               # удалить встречу
-```
-
-## Тесты
-
-```bash
-# Юнит-тесты (с race-детектором)
-go test -race ./tests/unit/...
-
-# Интеграционные тесты (нужен Docker, поднимает PostgreSQL в контейнере)
-go test -tags=integration ./tests/integration/...
