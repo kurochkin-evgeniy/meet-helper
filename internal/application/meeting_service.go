@@ -21,7 +21,10 @@ type MeetingService struct {
 }
 
 func (s *MeetingService) Load(ctx context.Context, userID int64, filePath string) (int64, error) {
-	supported := map[string]bool{".txt": true, ".mp3": true, ".ogg": true, ".wav": true}
+	supported := map[string]bool{
+		".txt": true, ".mp3": true, ".ogg": true, ".wav": true,
+		".mp4": true, ".m4a": true, ".flac": true, ".aac": true, ".mpeg": true,
+	}
 	ext := strings.ToLower(filepath.Ext(filePath))
 	if !supported[ext] {
 		return 0, domain.ErrUnsupportedFormat

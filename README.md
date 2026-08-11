@@ -48,7 +48,7 @@ export MEET_SERVER_URL="http://localhost:8080"
 | `MEET_WORKER_CONCURRENCY` | `3` | число параллельно обрабатываемых файлов |
 | `MEET_UPLOAD_DIR` | `./data/uploads` | куда сохраняются загруженные файлы |
 | `MEET_LLM_TIMEOUT` | `120s` | таймаут запросов к LLM |
-| `MEET_SPEECH_TIMEOUT` | `60s` | таймаут распознавания речи |
+| `MEET_SPEECH_TIMEOUT` | `10m` | таймаут распознавания речи |
 
 ### Клиентские опции
 
@@ -57,6 +57,27 @@ export MEET_SERVER_URL="http://localhost:8080"
 | `MEET_SERVER_URL` | `http://localhost:8080` | адрес REST API |
 | `MEET_API_KEY` | — | API-ключ (можно задать флагом `--api-key`) |
 | `MEET_CLI_TIMEOUT` | `30s` | таймаут HTTP-запросов CLI |
+
+### Выбор speech-провайдера
+
+**Mock (по умолчанию, без внешних API):**
+```bash
+export MEET_SPEECH_PROVIDER="mock"
+```
+Для `.txt` читает содержимое файла; для аудио — sidecar `.txt` или заглушку.
+
+**Speechmatics (Batch STT для аудио/видео):**
+```bash
+export MEET_SPEECH_PROVIDER="speechmatics"
+export MEET_SPEECHMATICS_API_KEY="<ваш ключ>"
+export MEET_SPEECHMATICS_BASE_URL="https://asr.api.speechmatics.com/v2"
+export MEET_SPEECHMATICS_LANGUAGE="ru"
+export MEET_SPEECHMATICS_MODEL="enhanced"
+# для длинных файлов увеличьте при необходимости:
+export MEET_SPEECH_TIMEOUT="10m"
+```
+
+Поддерживаемые форматы загрузки: `.txt`, `.mp3`, `.ogg`, `.wav`, `.mp4`, `.m4a`, `.flac`, `.aac`, `.mpeg`.
 
 ### Выбор LLM-провайдера
 

@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"meet-helper/internal/adapters/external/llm"
-	"meet-helper/internal/adapters/external/speechmock"
+	"meet-helper/internal/adapters/external/speech"
 	httphandler "meet-helper/internal/adapters/http"
 	"meet-helper/internal/adapters/pg"
 	"meet-helper/internal/application"
@@ -37,7 +37,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	speechClient := speechmock.New()
+	speechClient := speech.New(cfg)
 	llmClient := llm.New(cfg)
 	app := application.New(cfg, pool, speechClient, llmClient)
 	app.StartWorker()

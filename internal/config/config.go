@@ -7,27 +7,31 @@ import (
 )
 
 type Config struct {
-	DatabaseURL          string
-	SpeechProvider       string
-	LLMProvider          string
-	GigaChatClientID     string
-	GigaChatClientSecret string
-	GigaChatScope        string
-	GigaChatAuthURL      string
-	GigaChatBaseURL      string
-	GigaChatModel        string
-	DeepSeekBaseURL      string
-	DeepSeekAPIKey       string
-	DeepSeekModel        string
-	WorkerConcurrency    int
-	UploadDir            string
-	SpeechTimeout        time.Duration
-	LLMTimeout           time.Duration
-	ServerAddr           string
-	MaxUploadSize        int64
-	ServerURL            string
-	APIKey               string
-	CLITimeout           time.Duration
+	DatabaseURL             string
+	SpeechProvider          string
+	LLMProvider             string
+	GigaChatClientID        string
+	GigaChatClientSecret    string
+	GigaChatScope           string
+	GigaChatAuthURL         string
+	GigaChatBaseURL         string
+	GigaChatModel           string
+	DeepSeekBaseURL         string
+	DeepSeekAPIKey          string
+	DeepSeekModel           string
+	SpeechmaticsAPIKey      string
+	SpeechmaticsBaseURL     string
+	SpeechmaticsLanguage    string
+	SpeechmaticsModel       string
+	WorkerConcurrency       int
+	UploadDir               string
+	SpeechTimeout           time.Duration
+	LLMTimeout              time.Duration
+	ServerAddr              string
+	MaxUploadSize           int64
+	ServerURL               string
+	APIKey                  string
+	CLITimeout              time.Duration
 }
 
 func MustLoad() *Config {
@@ -44,9 +48,13 @@ func MustLoad() *Config {
 		DeepSeekBaseURL:      getEnv("MEET_DEEPSEEK_BASE_URL", "https://api.deepseek.com"),
 		DeepSeekAPIKey:       getEnv("MEET_DEEPSEEK_API_KEY", ""),
 		DeepSeekModel:        getEnv("MEET_DEEPSEEK_MODEL", "deepseek-chat"),
+		SpeechmaticsAPIKey:   getEnv("MEET_SPEECHMATICS_API_KEY", ""),
+		SpeechmaticsBaseURL:  getEnv("MEET_SPEECHMATICS_BASE_URL", "https://asr.api.speechmatics.com/v2"),
+		SpeechmaticsLanguage: getEnv("MEET_SPEECHMATICS_LANGUAGE", "ru"),
+		SpeechmaticsModel:    getEnv("MEET_SPEECHMATICS_MODEL", "enhanced"),
 		WorkerConcurrency:    getEnvInt("MEET_WORKER_CONCURRENCY", 3),
 		UploadDir:            getEnv("MEET_UPLOAD_DIR", "./data/uploads"),
-		SpeechTimeout:        getEnvDuration("MEET_SPEECH_TIMEOUT", 60*time.Second),
+		SpeechTimeout:        getEnvDuration("MEET_SPEECH_TIMEOUT", 10*time.Minute),
 		LLMTimeout:           getEnvDuration("MEET_LLM_TIMEOUT", 120*time.Second),
 		ServerAddr:           getEnv("MEET_SERVER_ADDR", ":8080"),
 		MaxUploadSize:        getEnvInt64("MEET_MAX_UPLOAD_SIZE", 50<<20),
