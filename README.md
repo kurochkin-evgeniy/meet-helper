@@ -14,6 +14,7 @@ make start
 ./bin/meet-cli register bob
 
 ./bin/meet-cli  load ./meeting.txt     # загрузить (поллит до completed)
+./bin/meet-cli  aload ./meeting.txt    # загрузить (без ожидания)
 ./bin/meet-cli  list                   # список встреч
 ./bin/meet-cli  status 1               # статус обработки
 ./bin/meet-cli  get 1                  # полная транскрипция

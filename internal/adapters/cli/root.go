@@ -53,6 +53,7 @@ func NewRootCommand(c *Client) *cobra.Command {
 	root.AddCommand(
 		newRegisterCmd(),
 		newLoadCmd(),
+		newALoadCmd(),
 		newListCmd(),
 		newStatusCmd(),
 		newGetCmd(),
