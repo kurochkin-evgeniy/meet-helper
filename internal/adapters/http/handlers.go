@@ -4,7 +4,6 @@ package http
 import (
 	"crypto/rand"
 	"encoding/base64"
-	"encoding/json"
 	"io"
 	"net/http"
 	"os"
@@ -28,8 +27,8 @@ type registerResponse struct {
 
 func registerHandler(app *application.App) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		var req registerRequest
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		req, err := decodeJSON[registerRequest](r)
+		if err != nil {
 			writeError(w, http.StatusBadRequest, "invalid_argument", "некорректный JSON")
 			return
 		}
@@ -212,8 +211,8 @@ func chatHandler(app *application.App) http.HandlerFunc {
 			return
 		}
 		userID := UserIDFromContext(r.Context())
-		var req chatRequest
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		req, err := decodeJSON[chatRequest](r)
+		if err != nil {
 			writeError(w, http.StatusBadRequest, "invalid_argument", "некорректный JSON")
 			return
 		}
