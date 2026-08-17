@@ -9,6 +9,8 @@ import (
 
 	"meet-helper/internal/config"
 	"meet-helper/internal/domain"
+
+	"golang.org/x/sync/errgroup"
 )
 
 type TaskStorage interface {
@@ -29,10 +31,9 @@ type Worker struct {
 	llm       domain.LLMClient
 	store     TaskStorage
 	jobChan   chan int64
-	sem       chan struct{}
-	wg        sync.WaitGroup
 	ctx       context.Context
 	cancel    context.CancelFunc
+	g         *errgroup.Group
 	startOnce sync.Once
 }
 
@@ -43,62 +44,70 @@ func New(cfg *config.Config, speech domain.SpeechClient, llm domain.LLMClient, s
 		llm:     llm,
 		store:   store,
 		jobChan: jobChan,
-		sem:     make(chan struct{}, cfg.WorkerConcurrency),
 	}
 }
 
 func (w *Worker) Start() {
 	w.startOnce.Do(func() {
 		w.ctx, w.cancel = context.WithCancel(context.Background())
+		g, ctx := errgroup.WithContext(w.ctx)
+		w.g = g
 
-		w.wg.Add(1)
-		go func() {
-			defer w.wg.Done()
-			tasks, err := w.store.ListPending(w.ctx)
-			if err != nil {
-				slog.Error("worker: list pending failed", "error", err)
-				return
-			}
-			for _, t := range tasks {
-				select {
-				case <-w.ctx.Done():
-					return
-				case w.jobChan <- t.MeetingID:
-				default:
-				}
-			}
-			slog.Info("worker: recovered pending tasks", "count", len(tasks))
-		}()
-
-		w.wg.Add(1)
-		go func() {
-			defer w.wg.Done()
-			for {
-				select {
-				case <-w.ctx.Done():
-					slog.Info("worker: stopping")
-					return
-				case meetingID, ok := <-w.jobChan:
-					if !ok {
-						return
-					}
-					w.sem <- struct{}{}
-					w.wg.Add(1)
-					go func(id int64) {
-						defer w.wg.Done()
-						defer func() { <-w.sem }()
-						w.process(id)
-					}(meetingID)
-				}
-			}
-		}()
+		g.Go(func() error {
+			w.recoverPending(ctx)
+			return nil
+		})
+		g.Go(func() error {
+			return w.dispatch(ctx)
+		})
 	})
 }
 
 func (w *Worker) Shutdown() {
 	w.cancel()
-	w.wg.Wait()
+	_ = w.g.Wait()
 	slog.Info("worker: stopped")
+}
+
+func (w *Worker) recoverPending(ctx context.Context) {
+	tasks, err := w.store.ListPending(ctx)
+	if err != nil {
+		slog.Error("worker: list pending failed", "error", err)
+		return
+	}
+	for _, t := range tasks {
+		select {
+		case <-ctx.Done():
+			return
+		case w.jobChan <- t.MeetingID:
+		default:
+		}
+	}
+	slog.Info("worker: recovered pending tasks", "count", len(tasks))
+}
+
+func (w *Worker) dispatch(ctx context.Context) error {
+	g, gctx := errgroup.WithContext(ctx)
+	if limit := w.cfg.WorkerConcurrency; limit > 0 {
+		g.SetLimit(limit)
+	}
+
+	for {
+		select {
+		case <-gctx.Done():
+			slog.Info("worker: stopping")
+			return g.Wait()
+		case meetingID, ok := <-w.jobChan:
+			if !ok {
+				return g.Wait()
+			}
+			id := meetingID
+			g.Go(func() error {
+				w.process(id)
+				return nil
+			})
+		}
+	}
 }
 
 func (w *Worker) process(meetingID int64) {
