@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"os"
 	"strconv"
 	"time"
@@ -34,66 +35,103 @@ type Config struct {
 	CLITimeout              time.Duration
 }
 
+// Option is a generic functional option.
+type Option[T any] func(*T)
+
+func Load(opts ...Option[Config]) *Config {
+	c := &Config{
+		DatabaseURL:          fromEnv("MEET_DATABASE_URL", "postgres://localhost:5432/meet_helper?sslmode=disable"),
+		SpeechProvider:       fromEnv("MEET_SPEECH_PROVIDER", "mock"),
+		LLMProvider:          fromEnv("MEET_LLM_PROVIDER", "gigachat"),
+		GigaChatClientID:     fromEnv("MEET_GIGACHAT_CLIENT_ID", ""),
+		GigaChatClientSecret: fromEnv("MEET_GIGACHAT_CLIENT_SECRET", ""),
+		GigaChatScope:        fromEnv("MEET_GIGACHAT_SCOPE", "GIGACHAT_API_PERS"),
+		GigaChatAuthURL:      fromEnv("MEET_GIGACHAT_AUTH_URL", "https://ngw.devices.sberbank.ru:9443/api/v2/oauth"),
+		GigaChatBaseURL:      fromEnv("MEET_GIGACHAT_BASE_URL", "https://gigachat.devices.sberbank.ru/api/v1"),
+		GigaChatModel:        fromEnv("MEET_GIGACHAT_MODEL", "GigaChat-Max"),
+		DeepSeekBaseURL:      fromEnv("MEET_DEEPSEEK_BASE_URL", "https://api.deepseek.com"),
+		DeepSeekAPIKey:       fromEnv("MEET_DEEPSEEK_API_KEY", ""),
+		DeepSeekModel:        fromEnv("MEET_DEEPSEEK_MODEL", "deepseek-chat"),
+		SpeechmaticsAPIKey:   fromEnv("MEET_SPEECHMATICS_API_KEY", ""),
+		SpeechmaticsBaseURL:  fromEnv("MEET_SPEECHMATICS_BASE_URL", "https://asr.api.speechmatics.com/v2"),
+		SpeechmaticsLanguage: fromEnv("MEET_SPEECHMATICS_LANGUAGE", "ru"),
+		SpeechmaticsModel:    fromEnv("MEET_SPEECHMATICS_MODEL", "enhanced"),
+		WorkerConcurrency:    fromEnv("MEET_WORKER_CONCURRENCY", 3),
+		UploadDir:            fromEnv("MEET_UPLOAD_DIR", "./data/uploads"),
+		SpeechTimeout:        fromEnv("MEET_SPEECH_TIMEOUT", 10*time.Minute),
+		LLMTimeout:           fromEnv("MEET_LLM_TIMEOUT", 120*time.Second),
+		ServerAddr:           fromEnv("MEET_SERVER_ADDR", ":8080"),
+		MaxUploadSize:        fromEnv("MEET_MAX_UPLOAD_SIZE", int64(50<<20)),
+		ServerURL:            fromEnv("MEET_SERVER_URL", "http://localhost:8080"),
+		APIKey:               fromEnv("MEET_API_KEY", ""),
+		CLITimeout:           fromEnv("MEET_CLI_TIMEOUT", 30*time.Second),
+	}
+	for _, opt := range opts {
+		opt(c)
+	}
+	return c
+}
+
 func MustLoad() *Config {
-	return &Config{
-		DatabaseURL:          getEnv("MEET_DATABASE_URL", "postgres://localhost:5432/meet_helper?sslmode=disable"),
-		SpeechProvider:       getEnv("MEET_SPEECH_PROVIDER", "mock"),
-		LLMProvider:          getEnv("MEET_LLM_PROVIDER", "gigachat"),
-		GigaChatClientID:     getEnv("MEET_GIGACHAT_CLIENT_ID", ""),
-		GigaChatClientSecret: getEnv("MEET_GIGACHAT_CLIENT_SECRET", ""),
-		GigaChatScope:        getEnv("MEET_GIGACHAT_SCOPE", "GIGACHAT_API_PERS"),
-		GigaChatAuthURL:      getEnv("MEET_GIGACHAT_AUTH_URL", "https://ngw.devices.sberbank.ru:9443/api/v2/oauth"),
-		GigaChatBaseURL:      getEnv("MEET_GIGACHAT_BASE_URL", "https://gigachat.devices.sberbank.ru/api/v1"),
-		GigaChatModel:        getEnv("MEET_GIGACHAT_MODEL", "GigaChat-Max"),
-		DeepSeekBaseURL:      getEnv("MEET_DEEPSEEK_BASE_URL", "https://api.deepseek.com"),
-		DeepSeekAPIKey:       getEnv("MEET_DEEPSEEK_API_KEY", ""),
-		DeepSeekModel:        getEnv("MEET_DEEPSEEK_MODEL", "deepseek-chat"),
-		SpeechmaticsAPIKey:   getEnv("MEET_SPEECHMATICS_API_KEY", ""),
-		SpeechmaticsBaseURL:  getEnv("MEET_SPEECHMATICS_BASE_URL", "https://asr.api.speechmatics.com/v2"),
-		SpeechmaticsLanguage: getEnv("MEET_SPEECHMATICS_LANGUAGE", "ru"),
-		SpeechmaticsModel:    getEnv("MEET_SPEECHMATICS_MODEL", "enhanced"),
-		WorkerConcurrency:    getEnvInt("MEET_WORKER_CONCURRENCY", 3),
-		UploadDir:            getEnv("MEET_UPLOAD_DIR", "./data/uploads"),
-		SpeechTimeout:        getEnvDuration("MEET_SPEECH_TIMEOUT", 10*time.Minute),
-		LLMTimeout:           getEnvDuration("MEET_LLM_TIMEOUT", 120*time.Second),
-		ServerAddr:           getEnv("MEET_SERVER_ADDR", ":8080"),
-		MaxUploadSize:        getEnvInt64("MEET_MAX_UPLOAD_SIZE", 50<<20),
-		ServerURL:            getEnv("MEET_SERVER_URL", "http://localhost:8080"),
-		APIKey:               getEnv("MEET_API_KEY", ""),
-		CLITimeout:           getEnvDuration("MEET_CLI_TIMEOUT", 30*time.Second),
-	}
+	return Load()
 }
 
-func getEnv(key, defaultVal string) string {
-	if v := os.Getenv(key); v != "" {
-		return v
-	}
-	return defaultVal
+func With[T any](set func(*Config, T), v T) Option[Config] {
+	return func(c *Config) { set(c, v) }
 }
 
-func getEnvInt(key string, defaultVal int) int {
-	if v := os.Getenv(key); v != "" {
-		if n, err := strconv.Atoi(v); err == nil {
-			return n
+func WithServerURL(v string) Option[Config] {
+	return func(c *Config) { c.ServerURL = v }
+}
+
+func WithCLITimeout(v time.Duration) Option[Config] {
+	return func(c *Config) { c.CLITimeout = v }
+}
+
+func WithWorkerConcurrency(n int) Option[Config] {
+	return func(c *Config) { c.WorkerConcurrency = n }
+}
+
+func fromEnv[T any](key string, def T) T {
+	v, ok := os.LookupEnv(key)
+	if !ok || v == "" {
+		return def
+	}
+	parsed, err := parseEnv[T](v)
+	if err != nil {
+		return def
+	}
+	return parsed
+}
+
+func parseEnv[T any](s string) (T, error) {
+	var zero T
+	switch p := any(&zero).(type) {
+	case *string:
+		*p = s
+		return zero, nil
+	case *int:
+		n, err := strconv.Atoi(s)
+		if err != nil {
+			return zero, err
 		}
-	}
-	return defaultVal
-}
-
-func getEnvInt64(key string, defaultVal int64) int64 {
-	if v := os.Getenv(key); v != "" {
-		if n, err := strconv.ParseInt(v, 10, 64); err == nil {
-			return n
+		*p = n
+		return zero, nil
+	case *int64:
+		n, err := strconv.ParseInt(s, 10, 64)
+		if err != nil {
+			return zero, err
 		}
-	}
-	return defaultVal
-}
-
-func getEnvDuration(key string, defaultVal time.Duration) time.Duration {
-	if v := os.Getenv(key); v != "" {
-		if d, err := time.ParseDuration(v); err == nil {
-			return d
+		*p = n
+		return zero, nil
+	case *time.Duration:
+		d, err := time.ParseDuration(s)
+		if err != nil {
+			return zero, err
 		}
+		*p = d
+		return zero, nil
+	default:
+		return zero, fmt.Errorf("unsupported env type %T", zero)
 	}
-	return defaultVal
 }

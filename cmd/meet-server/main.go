@@ -16,14 +16,16 @@ import (
 	"meet-helper/internal/application"
 	"meet-helper/internal/config"
 	"meet-helper/internal/logger"
+
+	"golang.org/x/sync/errgroup"
 )
 
 func main() {
 	_ = logger.Init("info")
 	cfg := config.MustLoad()
 
-	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer cancel()
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 
 	pool, err := pg.NewPool(ctx, cfg.DatabaseURL)
 	if err != nil {
@@ -54,20 +56,24 @@ func main() {
 		WriteTimeout:      30 * time.Second,
 	}
 
-	go func() {
+	g, ctx := errgroup.WithContext(ctx)
+	g.Go(func() error {
 		slog.Info("server starting", "addr", cfg.ServerAddr)
 		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			slog.Error("server error", "error", err)
-			cancel()
+			return err
 		}
-	}()
+		return nil
+	})
+	g.Go(func() error {
+		<-ctx.Done()
+		slog.Info("shutting down")
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		return srv.Shutdown(shutdownCtx)
+	})
 
-	<-ctx.Done()
-	slog.Info("shutting down")
-
-	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer shutdownCancel()
-	if err := srv.Shutdown(shutdownCtx); err != nil {
-		slog.Error("server shutdown error", "error", err)
+	if err := g.Wait(); err != nil {
+		slog.Error("server error", "error", err)
+		os.Exit(1)
 	}
 }
